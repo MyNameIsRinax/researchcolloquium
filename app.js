@@ -1,8 +1,9 @@
 /*
-  Programme, abstracts and panel as three views, with one page per study.
-  Every view has its own link (#programme, #abstracts, #room-1, #room-2,
-  #panel, and #<study> for each abstract), so the browser's Back button and
-  shared links work. Without JavaScript all of it is shown on one long page.
+  Programme, abstracts, panel and organizers as four views, with one page per
+  study. Every view has its own link (#programme, #abstracts, #room-1,
+  #room-2, #panel, #organizers, and #<study> for each abstract), so the
+  browser's Back button and shared links work. Without JavaScript all of it
+  is shown on one long page.
 */
 (() => {
   'use strict';
@@ -12,7 +13,12 @@
 
   const hero = $('.hero');
   const tabs = $$('.tabs a');
-  const views = { programme: $('#programme'), abstracts: $('#abstracts'), panel: $('#panel') };
+  const views = {
+    programme: $('#programme'),
+    abstracts: $('#abstracts'),
+    panel: $('#panel'),
+    organizers: $('#organizers'),
+  };
   const studies = new Map($$('.study').map((el) => [el.id, el]));
   const announcer = $('#announcer');
   const siteTitle = document.title;
@@ -272,7 +278,7 @@
     if (id === 'abstracts') return { view: 'abstracts', room: 'all' };
     const m = /^room-([12])$/.exec(id);
     if (m) return { view: 'abstracts', room: m[1] };
-    if (id === 'panel') return { view: 'panel' };
+    if (id === 'panel' || id === 'organizers') return { view: id };
     if (studies.has(id)) return { view: 'study', id };
     return null; // an ordinary in-page link (skip link, back to top)
   }
@@ -310,7 +316,7 @@
       rows.find((r) => r.study === target).studyParts.forEach((p) => highlight(p, ts));
     }
 
-    const names = { programme: 'Programme', abstracts: 'Abstracts', panel: 'Panel' };
+    const names = { programme: 'Programme', abstracts: 'Abstracts', panel: 'Panel', organizers: 'Organizers' };
     document.title =
       route.view === 'study'
         ? `${$('.study__title', target).textContent} · ${siteTitle}`

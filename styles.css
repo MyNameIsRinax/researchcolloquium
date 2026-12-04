@@ -206,53 +206,42 @@ p {
   margin: 0 auto;
 }
 
+/* Date, time and venue, each with its icon; they wrap onto more lines on narrow phones */
 .facts {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  gap: 0.35rem 1.25rem;
   margin: 1.5rem 0 0;
   padding: 0;
   list-style: none;
   color: var(--green-800);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.5;
 }
 
 .facts li {
-  flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
 }
 
-/* Date and time on one line, the venue under them; all three on one line when there is room */
-@media (min-width: 22.5em) {
-  .facts li:nth-child(-n + 2) {
-    flex-basis: auto;
-  }
-
-  .facts li:nth-child(2)::before {
-    content: "";
-    display: inline-block;
-    width: 1px;
-    height: 0.95em;
-    margin: 0 0.8rem;
-    background: var(--rule-strong);
-    vertical-align: -0.1em;
-  }
+.icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: var(--brand-from);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 @media (min-width: 38em) {
-  .facts li {
-    flex-basis: auto;
-  }
-
-  .facts li:nth-child(3)::before {
-    content: "";
-    display: inline-block;
-    width: 1px;
-    height: 0.95em;
-    margin: 0 0.8rem;
-    background: var(--rule-strong);
-    vertical-align: -0.1em;
+  .facts {
+    gap: 0.35rem 1.75rem;
   }
 
   .hex {
@@ -295,22 +284,35 @@ p {
 
 .tabs__inner {
   display: flex;
-  max-width: 30rem;
+  max-width: 34rem;
   height: var(--tabs-h);
   margin: 0 auto;
 }
 
 .tabs a {
   display: flex;
-  flex: 1;
+  flex: 1 1 0;
   justify-content: center;
   align-items: center;
-  padding-top: 3px;
+  padding: 3px 0.3rem 0;
   border-bottom: 3px solid transparent;
   color: var(--ink-soft);
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
+}
+
+@media (min-width: 22.5em) {
+  .tabs a {
+    font-size: 0.875rem;
+  }
+}
+
+@media (min-width: 30em) {
+  .tabs a {
+    font-size: 0.9375rem;
+  }
 }
 
 .tabs a:hover {
@@ -963,6 +965,108 @@ main:focus {
   display: block;
 }
 
+/* ---------- Organizers ---------- */
+
+.officers {
+  display: grid;
+  column-gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.officer {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.officer__photo,
+.crew__photo {
+  flex: none;
+  border-radius: 50%;
+  background: var(--wash-2);
+}
+
+.officer__photo {
+  width: 56px;
+  height: 56px;
+}
+
+.officer__name {
+  color: var(--green-800);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.officer__role {
+  margin-top: 0.15rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.crews {
+  display: grid;
+  gap: 2rem;
+  margin-top: 2.25rem;
+}
+
+.crew__names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew__member {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 0;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.crew__member + .crew__member {
+  border-top: 1px solid var(--rule);
+}
+
+.crew__photo {
+  width: 40px;
+  height: 40px;
+}
+
+@media (min-width: 40em) {
+  .officers,
+  .crews {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.collab {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule-strong);
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.collab strong {
+  color: var(--green-800);
+}
+
+.collab__seal {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+}
+
 /* ---------- Footer ---------- */
 
 .footer {
@@ -971,56 +1075,48 @@ main:focus {
   color: #fff;
 }
 
-/* the colloquium logo on the left, the college and SOURCE seals on the right */
+/* The colloquium logo, then La Salle and the college and SOURCE seals:
+   stacked on phones, side by side (and kept close together) on wider screens */
 .footer__inner {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
-  gap: 1rem;
-  padding-top: 1.75rem;
+  gap: 1.25rem;
+  padding-top: 2rem;
   padding-bottom: 1.5rem;
 }
 
 .footer__logo {
-  width: 9.5rem;
-  min-width: 0;
+  width: 11rem;
 }
 
-.footer__seals {
+.footer__partners {
   display: flex;
-  flex: none;
+  align-items: center;
   gap: 0.6rem;
 }
 
-.footer__seals img {
-  width: 2.75rem;
-  height: 2.75rem;
+.footer__lasalle {
+  width: auto;
+  height: 2.5rem;
+}
+
+.footer__seal {
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
 .footer__bottom {
   display: flex;
   justify-content: center;
-}
-
-.footer__bottom .footer__top {
-  width: 100%;
-  justify-content: center;
   border-top: 1px solid rgba(255, 255, 255, 0.18);
-}
-
-@media (min-width: 23em) {
-  .footer__logo {
-    width: 11rem;
-  }
-
-  .footer__seals img {
-    width: 3.25rem;
-    height: 3.25rem;
-  }
 }
 
 @media (min-width: 40em) {
   .footer__inner {
+    flex-direction: row;
+    justify-content: center;
+    gap: 2.5rem;
     padding-top: 2.25rem;
     padding-bottom: 2rem;
   }
@@ -1029,13 +1125,17 @@ main:focus {
     width: 13rem;
   }
 
-  .footer__seals {
-    gap: 0.9rem;
+  .footer__partners {
+    gap: 0.7rem;
   }
 
-  .footer__seals img {
-    width: 4.25rem;
-    height: 4.25rem;
+  .footer__lasalle {
+    height: 2.75rem;
+  }
+
+  .footer__seal {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }
 
@@ -1175,12 +1275,15 @@ main:focus {
     background: none;
   }
 
-  #panel {
+  #panel,
+  #organizers {
     break-before: page;
   }
 
   .step,
-  .panelist {
+  .panelist,
+  .officer,
+  .crew {
     break-inside: avoid;
   }
 
