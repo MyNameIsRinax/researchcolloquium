@@ -1,0 +1,9 @@
+# Keep this site out of Google and Bing search.
+# Other crawlers, such as the ones that make link previews in Messenger,
+# Facebook and X, are not blocked.
+
+User-agent: Googlebot
+Disallow: /
+
+User-agent: Bingbot
+Disallow: /
