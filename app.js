@@ -1,54 +1,35 @@
 /*
-  Enhancements for the programme and abstracts page.
-  Without JavaScript every abstract is shown in full; with it, abstracts can be
-  collapsed, searched, filtered by breakout room, and opened from a link.
+  Programme, abstracts and panel as three views, with one page per study.
+  Every view has its own link (#programme, #abstracts, #room-1, #room-2,
+  #panel, and #<study> for each abstract), so the browser's Back button and
+  shared links work. Without JavaScript all of it is shown on one long page.
 */
 (() => {
   'use strict';
 
-  /* ---------- Highlight the section in view in the top navigation ---------- */
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-  const navLinks = [...document.querySelectorAll('.sitenav a[href^="#"]')];
-  const sections = navLinks
-    .map((link) => document.getElementById(link.hash.slice(1)))
-    .filter(Boolean);
+  const hero = $('.hero');
+  const tabs = $$('.tabs a');
+  const views = { programme: $('#programme'), abstracts: $('#abstracts'), panel: $('#panel') };
+  const studies = new Map($$('.study').map((el) => [el.id, el]));
+  const announcer = $('#announcer');
+  const siteTitle = document.title;
 
-  if (sections.length && 'IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          navLinks.forEach((link) => {
-            if (link.hash === '#' + entry.target.id) link.setAttribute('aria-current', 'true');
-            else link.removeAttribute('aria-current');
-          });
-        });
-      },
-      { rootMargin: '-40% 0px -55% 0px' }
-    );
-    sections.forEach((section) => observer.observe(section));
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+  function announce(message) {
+    announcer.textContent = '';
+    window.setTimeout(() => {
+      announcer.textContent = message;
+    }, 60);
   }
 
-  /* ---------- Abstracts ---------- */
+  /* ---------- Matching and highlighting ---------- */
 
-  const list = document.getElementById('abstract-list');
-  if (!list) return;
-
-  const finder = document.getElementById('finder');
-  const input = document.getElementById('q');
-  const roomInputs = [...document.querySelectorAll('input[name="room"]')];
-  const countEl = document.getElementById('count');
-  const emptyEl = document.getElementById('empty');
-  const emptyQuery = document.getElementById('empty-query');
-  const clearBtn = document.getElementById('clear');
-  const expandAllBtn = document.getElementById('expand-all');
-  const announcer = document.getElementById('announcer');
-
-  const canShare =
-    typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
-
-  // Case- and accent-insensitive matching ("La Vina" finds "La Viña"), with a
-  // map from each folded character back to its position in the original text.
+  // Case- and accent-insensitive ("la vina" finds "La Viña"), with a map from
+  // each folded character back to its position in the original text.
   const fold = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
   function foldWithMap(text) {
@@ -61,259 +42,340 @@
         map.push(i);
       }
     }
-    return { folded, map };
+    return { text, folded, map };
   }
 
-  const items = [...list.querySelectorAll('.abstract')].map((el) => ({
-    el,
-    room: el.dataset.room || '',
-    body: el.querySelector('.abstract__text'),
-    actions: el.querySelector('.abstract__actions'),
-    toggle: el.querySelector('.abstract__toggle'),
-    share: el.querySelector('.abstract__share'),
-    title: el.querySelector('.abstract__title').textContent.trim(),
-    autoOpened: false,
-    parts: [...el.querySelectorAll('[data-hl]')].map((node) => {
-      const text = node.textContent;
-      return { node, text, inBody: node.dataset.hl === 'body', marked: false, ...foldWithMap(text) };
-    }),
-  }));
-  const total = items.length;
-
-  function announce(message) {
-    announcer.textContent = '';
-    window.setTimeout(() => {
-      announcer.textContent = message;
-    }, 50);
+  function part(node) {
+    return { node, marked: false, ...foldWithMap(node.textContent) };
   }
 
-  function setOpen(item, open) {
-    item.body.hidden = !open;
-    item.toggle.setAttribute('aria-expanded', String(open));
-    item.toggle.textContent = open ? 'Hide abstract' : 'Read abstract';
-  }
-
-  function visibleItems() {
-    return items.filter((item) => !item.el.hidden);
-  }
-
-  function syncExpandAll() {
-    const visible = visibleItems();
-    const allOpen = visible.length > 0 && visible.every((item) => !item.body.hidden);
-    expandAllBtn.textContent = allOpen ? 'Collapse all' : 'Expand all';
-    expandAllBtn.hidden = visible.length === 0;
-  }
-
-  /* Highlighting: rebuild a text-only element with <mark> around the matches. */
-  function highlight(part, terms) {
-    const ranges = [];
+  function ranges(p, terms) {
+    const found = [];
     terms.forEach((term) => {
-      let at = part.folded.indexOf(term);
+      let at = p.folded.indexOf(term);
       while (at !== -1) {
-        ranges.push([part.map[at], part.map[at + term.length - 1] + 1]);
-        at = part.folded.indexOf(term, at + term.length);
+        found.push([p.map[at], p.map[at + term.length - 1] + 1]);
+        at = p.folded.indexOf(term, at + term.length);
       }
     });
-
-    if (!ranges.length) {
-      if (part.marked) {
-        part.node.textContent = part.text;
-        part.marked = false;
-      }
-      return;
-    }
-
-    ranges.sort((a, b) => a[0] - b[0]);
+    found.sort((x, y) => x[0] - y[0]);
     const merged = [];
-    ranges.forEach((range) => {
+    found.forEach((r) => {
       const last = merged[merged.length - 1];
-      if (last && range[0] <= last[1]) last[1] = Math.max(last[1], range[1]);
-      else merged.push(range.slice());
+      if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+      else merged.push(r.slice());
     });
+    return merged;
+  }
 
+  function marked(text, list) {
     const fragment = document.createDocumentFragment();
     let pos = 0;
-    merged.forEach(([start, end]) => {
-      if (start > pos) fragment.append(part.text.slice(pos, start));
+    list.forEach(([start, end]) => {
+      if (start > pos) fragment.append(text.slice(pos, start));
       const mark = document.createElement('mark');
-      mark.textContent = part.text.slice(start, end);
+      mark.textContent = text.slice(start, end);
       fragment.append(mark);
       pos = end;
     });
-    if (pos < part.text.length) fragment.append(part.text.slice(pos));
-    part.node.replaceChildren(fragment);
-    part.marked = true;
+    if (pos < text.length) fragment.append(text.slice(pos));
+    return fragment;
   }
 
-  function currentRoom() {
-    const checked = roomInputs.find((radio) => radio.checked);
-    return checked ? checked.value : 'all';
+  function highlight(p, terms) {
+    const list = terms.length ? ranges(p, terms) : [];
+    if (!list.length) {
+      if (p.marked) {
+        p.node.textContent = p.text;
+        p.marked = false;
+      }
+      return;
+    }
+    p.node.replaceChildren(marked(p.text, list));
+    p.marked = true;
+  }
+
+  /* ---------- Abstracts list ---------- */
+
+  const finder = $('#finder');
+  const input = $('#q');
+  const roomInputs = $$('input[name="room"]');
+  const countEl = $('#count');
+  const emptyEl = $('#empty');
+  const emptyText = $('#empty-text');
+  const groups = $$('.group');
+
+  const rows = $$('.row').map((el) => {
+    const study = studies.get(el.dataset.slug);
+    const text = $('.study__text', study).textContent.replace(/\s+/g, ' ').trim();
+    const keywords = $('.study__keywords span', study).textContent;
+    const names = $$('.people li', study).map((li) => li.textContent).join(' ');
+    const rowParts = $$('[data-hl]', el).map(part);
+    return {
+      el,
+      study,
+      room: study.dataset.room,
+      title: $('.study__title', study).textContent,
+      rowParts,
+      studyParts: $$('[data-hl]', study).map(part),
+      snippet: $('.row__snippet', el),
+      // what is shown in the row, and everything that can be searched
+      shown: fold(rowParts.map((p) => p.text).join(' ') + ' ' + names),
+      all: fold([rowParts.map((p) => p.text).join(' '), names, keywords, text].join(' ')),
+      body: foldWithMap(`${text} Keywords: ${keywords}`),
+    };
+  });
+  const total = rows.length;
+
+  const terms = () => fold(input.value.trim()).split(/\s+/).filter(Boolean);
+  const currentRoom = () => (roomInputs.find((r) => r.checked) || {}).value || 'all';
+
+  function setRoom(room) {
+    roomInputs.forEach((r) => {
+      r.checked = r.value === room;
+    });
+  }
+
+  // A short extract around the first match that is only in the abstract text
+  function showSnippet(row, ts) {
+    const missing = ts.filter((t) => !row.shown.includes(t));
+    if (!missing.length) {
+      row.snippet.hidden = true;
+      return;
+    }
+    const at = row.body.folded.indexOf(missing[0]);
+    const startF = Math.max(0, at - 60);
+    const endF = Math.min(row.body.folded.length, at + missing[0].length + 80);
+    let start = row.body.map[startF];
+    let end = row.body.map[endF - 1] + 1;
+    const src = row.body.text;
+    if (start > 0) start = src.indexOf(' ', start) + 1 || start;
+    if (end < src.length) end = src.lastIndexOf(' ', end) > start ? src.lastIndexOf(' ', end) : end;
+    const piece = src.slice(start, end);
+    const p = foldWithMap(piece);
+    const frag = document.createDocumentFragment();
+    if (start > 0) frag.append('…\u00a0');
+    frag.append(marked(piece, ranges(p, ts)));
+    if (end < src.length) frag.append('\u00a0…');
+    row.snippet.replaceChildren(frag);
+    row.snippet.hidden = false;
   }
 
   function apply() {
-    const query = input.value.trim();
-    const terms = fold(query).split(/\s+/).filter(Boolean);
+    const ts = terms();
     const room = currentRoom();
     let shown = 0;
 
-    items.forEach((item) => {
-      let matches = room === 'all' || item.room === room;
-      let onlyInBody = false;
-
-      if (matches && terms.length) {
-        const all = item.parts.map((p) => p.folded).join('\n');
-        matches = terms.every((term) => all.includes(term));
-        if (matches) {
-          const outsideBody = item.parts.filter((p) => !p.inBody).map((p) => p.folded).join('\n');
-          onlyInBody = terms.some((term) => !outsideBody.includes(term));
-        }
-      }
-
-      item.el.hidden = !matches;
-      if (matches) shown += 1;
-      item.parts.forEach((part) => highlight(part, matches ? terms : []));
-
-      // When a search term is only found in the abstract text, open it so the
-      // match can be seen; close it again once the search no longer needs it.
-      if (matches && onlyInBody) {
-        if (item.body.hidden) {
-          setOpen(item, true);
-          item.autoOpened = true;
-        }
-      } else if (item.autoOpened) {
-        setOpen(item, false);
-        item.autoOpened = false;
-      }
+    rows.forEach((row) => {
+      const match = (room === 'all' || row.room === room) && ts.every((t) => row.all.includes(t));
+      row.el.hidden = !match;
+      if (match) shown += 1;
+      row.rowParts.forEach((p) => highlight(p, match ? ts : []));
+      if (match && ts.length) showSnippet(row, ts);
+      else row.snippet.hidden = true;
     });
 
-    const filtered = terms.length > 0 || room !== 'all';
-    countEl.textContent = filtered
-      ? `Showing ${shown} of ${total} abstracts`
-      : `${total} abstracts`;
+    groups.forEach((g) => {
+      g.hidden = !$$('.row', g).some((r) => !r.hidden);
+    });
 
+    const filtered = ts.length > 0 || room !== 'all';
+    countEl.textContent = filtered ? `${shown} of ${total} abstracts` : `${total} abstracts`;
     emptyEl.hidden = shown > 0;
-    if (shown === 0) {
-      emptyQuery.textContent = query
-        ? `No abstracts match “${query}”${room !== 'all' ? ' in this room' : ''}.`
+    if (!shown) {
+      const q = input.value.trim();
+      emptyText.textContent = q
+        ? `No abstracts match “${q}”${room !== 'all' ? ` in Room #${room}` : ''}.`
         : 'No abstracts in this room.';
     }
-    syncExpandAll();
   }
 
   let applyTimer;
   let announceTimer;
-  function scheduleApply() {
+  input.addEventListener('input', () => {
     window.clearTimeout(applyTimer);
-    applyTimer = window.setTimeout(apply, 120);
+    applyTimer = window.setTimeout(apply, 90);
     window.clearTimeout(announceTimer);
-    announceTimer = window.setTimeout(() => announce(countEl.textContent), 700);
-  }
-
-  function resetFilters() {
-    input.value = '';
-    roomInputs.forEach((radio) => {
-      radio.checked = radio.value === 'all';
-    });
-    apply();
-  }
-
-  async function shareLink(item) {
-    const url = `${window.location.href.split('#')[0]}#${item.el.id}`;
-    if (canShare) {
-      try {
-        await navigator.share({ title: item.title, url });
-        return;
-      } catch (error) {
-        if (error && error.name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      item.share.textContent = 'Link copied';
-      announce('Link copied');
-      window.clearTimeout(item.shareTimer);
-      item.shareTimer = window.setTimeout(() => {
-        item.share.textContent = item.shareLabel;
-      }, 1800);
-    } catch (error) {
-      window.prompt('Copy this link:', url);
-    }
-  }
-
-  function openFromLink(id, { scroll = false, focus = false } = {}) {
-    const target = items.find((item) => item.el.id === id);
-    if (!target) return;
-    if (target.el.hidden) resetFilters();
-    setOpen(target, true);
-    target.autoOpened = false;
-    items.forEach((item) => item.el.classList.toggle('is-target', item === target));
-    syncExpandAll();
-    if (scroll) target.el.scrollIntoView({ block: 'start' });
-    if (focus) target.el.focus({ preventScroll: true });
-  }
-
-  /* ---------- Wire up ---------- */
-
-  finder.hidden = false;
-
-  items.forEach((item) => {
-    item.el.tabIndex = -1;
-    item.actions.hidden = false;
-    setOpen(item, false);
-    item.shareLabel = canShare ? 'Share' : 'Copy link';
-    item.share.textContent = item.shareLabel;
-
-    item.toggle.addEventListener('click', () => {
-      item.autoOpened = false;
-      setOpen(item, item.body.hidden);
-      syncExpandAll();
-    });
-    item.share.addEventListener('click', () => shareLink(item));
+    announceTimer = window.setTimeout(() => announce(countEl.textContent), 800);
   });
 
   finder.addEventListener('submit', (event) => {
     event.preventDefault();
     input.blur();
   });
-  input.addEventListener('input', scheduleApply);
+
   roomInputs.forEach((radio) =>
     radio.addEventListener('change', () => {
+      const room = currentRoom();
+      const hash = room === 'all' ? '#abstracts' : `#room-${room}`;
+      history.replaceState(null, '', hash);
+      state = { view: 'abstracts', room };
+      lastList = hash;
       apply();
       announce(countEl.textContent);
     })
   );
 
-  clearBtn.addEventListener('click', () => {
-    resetFilters();
+  $('#clear').addEventListener('click', () => {
+    input.value = '';
+    apply();
     input.focus();
   });
 
-  expandAllBtn.addEventListener('click', () => {
-    const visible = visibleItems();
-    const open = visible.some((item) => item.body.hidden);
-    visible.forEach((item) => {
-      setOpen(item, open);
-      item.autoOpened = false;
+  finder.hidden = false;
+
+  /* ---------- Sharing a study ---------- */
+
+  const canShare =
+    typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
+  studies.forEach((study) => {
+    const holder = $('.study__share', study);
+    const button = $('.share', holder);
+    const label = canShare ? 'Share' : 'Copy link';
+    button.textContent = label;
+    holder.hidden = false;
+    button.addEventListener('click', async () => {
+      const url = `${window.location.href.split('#')[0]}#${study.id}`;
+      const title = $('.study__title', study).textContent;
+      if (canShare) {
+        try {
+          await navigator.share({ title, url });
+          return;
+        } catch (error) {
+          if (error && error.name === 'AbortError') return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        button.textContent = 'Link copied';
+        announce('Link copied');
+        window.setTimeout(() => {
+          button.textContent = label;
+        }, 1800);
+      } catch (error) {
+        window.prompt('Copy this link:', url);
+      }
     });
-    syncExpandAll();
   });
 
-  // Links to an abstract (from the programme, or its own title) open it first,
-  // so the browser scrolls to the expanded abstract.
+  /* ---------- Views ---------- */
+
+  let state = {};
+  let lastList = '#abstracts'; // the list the reader came from, for "All abstracts"
+  let listY = null; // where the list was scrolled to before opening a study
+  let backIsHistory = false; // the study was opened from the list, so Back can return to it
+
+  function parse(hash) {
+    const id = decodeURIComponent((hash || '').replace(/^#/, ''));
+    if (!id || id === 'programme') return { view: 'programme' };
+    if (id === 'abstracts') return { view: 'abstracts', room: 'all' };
+    const m = /^room-([12])$/.exec(id);
+    if (m) return { view: 'abstracts', room: m[1] };
+    if (id === 'panel') return { view: 'panel' };
+    if (studies.has(id)) return { view: 'study', id };
+    return null; // an ordinary in-page link (skip link, back to top)
+  }
+
+  const same = (x, y) => x.view === y.view && x.id === y.id && x.room === y.room;
+  const contentTop = () => hero.offsetTop + hero.offsetHeight;
+
+  function render(route, { initial = false, pop = false } = {}) {
+    if (!route || same(route, state)) return;
+    const prev = state;
+    const target = route.view === 'study' ? studies.get(route.id) : views[route.view];
+
+    if (prev.view === 'abstracts' && route.view !== 'abstracts') listY = window.scrollY;
+    backIsHistory = route.view === 'study' && prev.view === 'abstracts' && !pop;
+
+    [...Object.values(views), ...studies.values()].forEach((v) => {
+      v.classList.toggle('is-active', v === target);
+    });
+    const tab = route.view === 'study' ? 'abstracts' : route.view;
+    tabs.forEach((t) => {
+      if (t.dataset.view === tab) t.setAttribute('aria-current', 'page');
+      else t.removeAttribute('aria-current');
+    });
+
+    if (route.view === 'abstracts') {
+      setRoom(route.room);
+      lastList = route.room === 'all' ? '#abstracts' : `#room-${route.room}`;
+      apply();
+    }
+    // From a study, the Abstracts tab and "All abstracts" lead back to the list it came from
+    $('.tabs a[data-view="abstracts"]').setAttribute('href', lastList);
+    if (route.view === 'study') {
+      $('.back', target).setAttribute('href', lastList);
+      const ts = terms();
+      rows.find((r) => r.study === target).studyParts.forEach((p) => highlight(p, ts));
+    }
+
+    const names = { programme: 'Programme', abstracts: 'Abstracts', panel: 'Panel' };
+    document.title =
+      route.view === 'study'
+        ? `${$('.study__title', target).textContent} · ${siteTitle}`
+        : route.view === 'programme' && initial
+          ? siteTitle
+          : `${names[route.view]} · ${siteTitle}`;
+
+    state = route;
+    if (initial) {
+      // A shared link opens at its content, just under the tabs. Repeat once the
+      // page has loaded, since the browser also tries to scroll to the anchor.
+      if (route.view !== 'programme') {
+        const toContent = () => window.scrollTo(0, contentTop());
+        toContent();
+        window.addEventListener('load', toContent, { once: true });
+      }
+      return;
+    }
+
+    // Keep the tabs in place: start the new view just under them, or where
+    // the reader left the list when coming back to it.
+    const top = contentTop();
+    if (route.view === 'abstracts' && prev.view === 'study' && listY !== null) {
+      window.scrollTo(0, listY);
+    } else if (window.scrollY > top) {
+      window.scrollTo(0, top);
+    }
+
+    const focusTarget =
+      route.view === 'abstracts' && prev.view === 'study'
+        ? $(`.row[data-slug="${prev.id}"] a`) || $('.view__title', target)
+        : $('.view__title, .study__title', target);
+    if (focusTarget) focusTarget.focus({ preventScroll: true });
+  }
+
   document.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest('a[href^="#"]');
     if (!link) return;
-    const id = decodeURIComponent(link.getAttribute('href').slice(1));
-    if (items.some((item) => item.el.id === id)) openFromLink(id);
+    const hash = link.getAttribute('href');
+
+    if (hash === '#top') {
+      event.preventDefault();
+      window.scrollTo(0, 0);
+      return;
+    }
+
+    const route = parse(hash);
+    if (!route) return;
+    event.preventDefault();
+
+    // "All abstracts" right after opening a study from the list: go back in
+    // history, so the list keeps its place and Back does not loop.
+    if (link.classList.contains('back') && backIsHistory) {
+      history.back();
+      return;
+    }
+    if (hash !== window.location.hash) history.pushState(null, '', hash);
+    render(route);
   });
 
-  window.addEventListener('hashchange', () => {
-    openFromLink(decodeURIComponent(window.location.hash.slice(1)), { focus: true });
-  });
+  const onNavigate = () => render(parse(window.location.hash), { pop: true });
+  window.addEventListener('popstate', onNavigate);
+  window.addEventListener('hashchange', onNavigate);
 
-  apply();
-
-  if (window.location.hash) {
-    openFromLink(decodeURIComponent(window.location.hash.slice(1)), { scroll: true, focus: true });
-  }
+  render(parse(window.location.hash) || { view: 'programme' }, { initial: true });
 })();
