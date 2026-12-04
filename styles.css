@@ -826,10 +826,14 @@ main:focus {
   }
 }
 
+/* Justified like the booklet; hyphenation keeps the gaps between words even on phones */
 .study__text {
   margin-top: 1.5rem;
   font-size: 1.0625rem;
   line-height: 1.75;
+  text-align: justify;
+  -webkit-hyphens: auto;
+  hyphens: auto;
 }
 
 .study__text p + p {
