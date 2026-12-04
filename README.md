@@ -26,4 +26,4 @@ The booklet PDF is not part of this repository (`*.pdf` is ignored).
 
 ## Credits
 
-The date, time and venue icons are from [Lucide](https://lucide.dev) (ISC License).
+The date, time and venue icons are from [Font Awesome Free](https://fontawesome.com) 6.7.2 (icons: CC BY 4.0, Copyright 2024 Fonticons, Inc.).
