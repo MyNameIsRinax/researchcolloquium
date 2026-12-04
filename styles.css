@@ -969,19 +969,74 @@ main:focus {
   border-top: 4px solid var(--gold);
   background: linear-gradient(90deg, #127a18, var(--brand-to));
   color: #fff;
-  text-align: center;
 }
 
+/* the colloquium logo on the left, the college and SOURCE seals on the right */
 .footer__inner {
-  display: grid;
-  justify-items: center;
-  gap: 0.75rem;
-  padding-top: 2rem;
-  padding-bottom: 1.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-top: 1.75rem;
+  padding-bottom: 1.5rem;
 }
 
 .footer__logo {
-  width: 11rem;
+  width: 9.5rem;
+  min-width: 0;
+}
+
+.footer__seals {
+  display: flex;
+  flex: none;
+  gap: 0.6rem;
+}
+
+.footer__seals img {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.footer__bottom {
+  display: flex;
+  justify-content: center;
+}
+
+.footer__bottom .footer__top {
+  width: 100%;
+  justify-content: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+@media (min-width: 23em) {
+  .footer__logo {
+    width: 11rem;
+  }
+
+  .footer__seals img {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+}
+
+@media (min-width: 40em) {
+  .footer__inner {
+    padding-top: 2.25rem;
+    padding-bottom: 2rem;
+  }
+
+  .footer__logo {
+    width: 13rem;
+  }
+
+  .footer__seals {
+    gap: 0.9rem;
+  }
+
+  .footer__seals img {
+    width: 4.25rem;
+    height: 4.25rem;
+  }
 }
 
 .footer__top {
