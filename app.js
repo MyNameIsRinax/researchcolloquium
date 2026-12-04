@@ -322,7 +322,7 @@
     if (initial) {
       // A shared link opens at its content, just under the tabs. Repeat once the
       // page has loaded, since the browser also tries to scroll to the anchor.
-      if (route.view !== 'programme') {
+      if (window.location.hash && window.location.hash !== '#top') {
         const toContent = () => window.scrollTo(0, contentTop());
         toContent();
         window.addEventListener('load', toContent, { once: true });
